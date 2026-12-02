@@ -1390,18 +1390,22 @@ func (l *SLogger) logf(ctx context.Context, level slog.Level, format string, arg
 		return
 	}
 
-	// 格式化消息：无 % 动词时直接复用 format，跳过 fmt.Sprintf（避免整串拷贝分配）
+	// 格式化消息：含 % 动词时 Sprintf；无 % 动词时直接复用 format
+	//（跳过 fmt.Sprintf 避免整串拷贝分配），但 args 必须原样透传——
+	// 否则调用方的附加字段被整批静默丢弃（共享日志出口的正确性陷阱）
 	var msg string
+	var extraArgs []any
 	if strings.IndexByte(format, '%') >= 0 {
 		msg = fmt.Sprintf(format, args...)
 	} else {
 		msg = format
+		extraArgs = args
 	}
 
 	// 提取 context 中的 trace 信息，作为额外字段添加到日志
-	var contextArgs []any
-	if ctx != nil {
-		contextArgs = extractContextInfo(ctx)
+	contextArgs := extractContextInfo(ctx)
+	if len(extraArgs) > 0 {
+		contextArgs = append(contextArgs, extraArgs...)
 	}
 	l.log(ctx, level, msg, contextArgs...)
 }
