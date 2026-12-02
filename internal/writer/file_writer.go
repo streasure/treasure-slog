@@ -13,6 +13,7 @@ import (
 )
 
 var errFileWriterClosed = errors.New("file writer closed")
+var errFileWriterUnavailable = errors.New("file writer unavailable (reopen after rotate failed)")
 
 // FileWriterConfig 文件写入器配置
 type FileWriterConfig struct {
@@ -38,6 +39,7 @@ type FileWriter struct {
 	currentSize int64    // 当前文件已写字节数
 	createdAt   time.Time
 	closed      bool
+	closeErr    error // 首次 Close 的结果（重复 Close 返回同一结果而非 nil）
 
 	// --- 后台协程 ---
 	ticker *time.Ticker
@@ -125,6 +127,12 @@ func (fw *FileWriter) Write(p []byte) (n int, err error) {
 		}
 	}
 
+	// rotate 失败（磁盘满/权限变化）后 reopen 可能失败并置 file=nil：
+	// 仅时间轮转配置（MaxSize=0）不会走上面的前置检查，此处必须兜住 nil 解引用
+	if fw.file == nil {
+		return 0, errFileWriterUnavailable
+	}
+
 	n, err = fw.file.Write(p)
 	fw.currentSize += int64(n)
 
@@ -139,7 +147,6 @@ func (fw *FileWriter) Write(p []byte) (n int, err error) {
 
 // Close 关闭写入器
 func (fw *FileWriter) Close() error {
-	var closeErr error
 	fw.once.Do(func() {
 		fw.mu.Lock()
 		fw.closed = true
@@ -150,14 +157,15 @@ func (fw *FileWriter) Close() error {
 		}
 
 		if fw.file != nil {
-			closeErr = fw.file.Close()
+			fw.closeErr = fw.file.Close()
 		}
 
 		close(fw.done)
 		fw.bgWg.Wait()
 		fw.cleanup()
 	})
-	return closeErr
+	// sync.Once 保证后续 Do 不再执行，fw.closeErr 读取与首次写入有 happens-before
+	return fw.closeErr
 }
 
 // --- 轮转逻辑 ---

@@ -579,6 +579,8 @@ func (hw *httpWriter) Write(p []byte) (int, error) {
 			}
 			continue
 		}
+		// 读尽并关闭响应体：不 Drain 会让连接无法复用（keep-alive 失效）
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 		resp.Body.Close()
 		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 			return len(p), nil
@@ -975,13 +977,9 @@ func NewFromConfig(cfg *config.Config, opts ...Option) (*SLogger, error) {
 		}
 	}
 
-	// 安全网：SLogger 被 GC 回收时自动停止 worker，防止协程泄漏
-	// 正常使用应在退出前调用 Sync()，SetFinalizer 仅作为兜底
-	if asyncEnabled {
-		runtime.SetFinalizer(slogger, func(s *SLogger) {
-			_ = s.Sync()
-		})
-	}
+	// 不再挂 runtime.SetFinalizer 兜底：异步 worker 经 w.logger 强引用本对象，
+	// worker 存活期间 SLogger 永远可达，finalizer 不会被触发（假安全网）。
+	// 退出路径以 Sync() 为准（New 返回值持有者负责调用）。
 
 	once.Do(func() { globalLogger = slogger })
 	return slogger, nil
