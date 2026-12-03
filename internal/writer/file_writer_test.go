@@ -251,6 +251,38 @@ func TestCleanup_MaxAge(t *testing.T) {
 	}
 }
 
+// cleanup 不得删除同前缀的手工文件：glob BaseName-*Ext 会匹配到
+// app-notes.log 这类非轮转产物，必须按轮转命名（时间戳）二次过滤。
+func TestCleanup_SkipsNonRotatedSamePrefixFiles(t *testing.T) {
+	dir := tempDir(t)
+	manual := filepath.Join(dir, "app-notes.log")
+	if err := os.WriteFile(manual, []byte("manual"), 0o644); err != nil {
+		t.Fatalf("write manual file: %v", err)
+	}
+
+	fw, err := NewFileWriter(FileWriterConfig{
+		Dir:        dir,
+		BaseName:   "app",
+		MaxSize:    10,
+		MaxBackups: 1,
+	})
+	if err != nil {
+		t.Fatalf("NewFileWriter: %v", err)
+	}
+	defer fw.Close()
+
+	// 多次轮转触发 cleanup（MaxBackups=1 会删多余归档）
+	for range 4 {
+		fw.Write(bytes.Repeat([]byte("x"), 15))
+		time.Sleep(10 * time.Millisecond)
+	}
+	time.Sleep(100 * time.Millisecond)
+
+	if _, err := os.Stat(manual); err != nil {
+		t.Fatalf("manual same-prefix file was deleted: %v", err)
+	}
+}
+
 func TestConcurrentWrite(t *testing.T) {
 	dir := tempDir(t)
 	fw, err := NewFileWriter(FileWriterConfig{

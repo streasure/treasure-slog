@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -241,6 +243,11 @@ func (fw *FileWriter) cleanup() {
 		if fw.isFileActive(path) {
 			continue
 		}
+		// 只清理本 writer 产出的轮转文件（BaseName-<ts>[-n]Ext）；
+		// 同前缀的手工文件（如 app-notes.log）不属轮转产物，不得误删
+		if !fw.isRotatedName(path) {
+			continue
+		}
 		info, err := os.Stat(path)
 		if err != nil {
 			continue
@@ -277,6 +284,33 @@ func (fw *FileWriter) isFileActive(path string) bool {
 	}
 	activePath := filepath.Join(fw.cfg.Dir, fw.cfg.BaseName+fw.cfg.Ext)
 	return path == activePath
+}
+
+// rotatedNameLayout 轮转文件名中时间戳的布局（与 rotate 的命名一致）。
+const rotatedNameLayout = "2006-01-02T15-04-05.000000"
+
+// isRotatedName 判断 path 是否本 writer rotate 产出的归档文件：
+// BaseName-<timestamp>.ext 或 BaseName-<timestamp>-<n>.ext（高频轮转防覆盖后缀）。
+// 同前缀的其他文件（手工文件、别的工具产物）不匹配，cleanup 不会删除。
+func (fw *FileWriter) isRotatedName(path string) bool {
+	name := filepath.Base(path)
+	prefix := fw.cfg.BaseName + "-"
+	if !strings.HasPrefix(name, prefix) {
+		return false
+	}
+	rest := strings.TrimPrefix(name, prefix)
+	if !strings.HasSuffix(rest, fw.cfg.Ext) {
+		return false
+	}
+	rest = strings.TrimSuffix(rest, fw.cfg.Ext)
+	// 去掉可选的 "-N" 防覆盖后缀
+	if i := strings.LastIndex(rest, "-"); i > 0 {
+		if n, err := strconv.Atoi(rest[i+1:]); err == nil && n > 0 {
+			rest = rest[:i]
+		}
+	}
+	_, err := time.Parse(rotatedNameLayout, rest)
+	return err == nil
 }
 
 // fileExists 判断文件是否存在
