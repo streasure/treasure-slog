@@ -7,8 +7,5 @@ log:
     enabled: true
   file:
     enabled: false
-  stacktrace:
-    enabled: true
-    level: error
   sampling:
     enabled: false

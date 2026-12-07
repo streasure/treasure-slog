@@ -1251,10 +1251,10 @@ func (l *SLogger) processEntryDirect(ctx context.Context, level slog.Level, msg 
 	// 去重：已作为预存属性（With/WithContext）注入的 key 不再重复写入 record
 	safeArgsVal := dropPreKeys(safeArgs(args), l.preAttrKeys)
 
-	// 根据 stacktrace.level 配置追加堆栈
-	if l.cfg != nil && l.cfg.Log.Stacktrace.Enabled && l.shouldAddStacktrace(level) {
-		stackTrace := getStackTrace(l.cfg.Log.Stacktrace.Depth)
-		safeArgsVal = append(safeArgsVal, "stacktrace", stackTrace)
+	// error 及以上恒定附加堆栈（行为写死，见 stacktraceDepth；采样/异步两条
+	// 写出路径同口径）
+	if level >= slog.LevelError {
+		safeArgsVal = append(safeArgsVal, "stacktrace", getStackTrace())
 	}
 
 	endSlogCall := timing.startTimer(&timing.slogCallNS)
@@ -1271,29 +1271,6 @@ func (l *SLogger) processEntryDirect(ctx context.Context, level slog.Level, msg 
 		_ = l.logger.Handler().Handle(ctx, record)
 	}
 	endSlogCall()
-}
-
-// shouldAddStacktrace 根据配置的 stacktrace.level 判断是否需要添加堆栈
-func (l *SLogger) shouldAddStacktrace(level slog.Level) bool {
-	if l.cfg == nil {
-		return true // 默认：error 级别
-	}
-	cfgLevel := l.cfg.Log.Stacktrace.Level
-	if cfgLevel == "" {
-		return level >= slog.LevelError // 默认：error
-	}
-	switch cfgLevel {
-	case "debug":
-		return level >= slog.LevelDebug
-	case "info":
-		return level >= slog.LevelInfo
-	case "warn":
-		return level >= slog.LevelWarn
-	case "error":
-		return level >= slog.LevelError
-	default:
-		return level >= slog.LevelError
-	}
 }
 
 func (l *SLogger) processEntry(entry *logEntry) {
@@ -1325,10 +1302,9 @@ func (l *SLogger) processEntry(entry *logEntry) {
 	// 去重：已作为预存属性注入的 key 不再重复写入 record
 	args = dropPreKeys(args, entry.preKeys)
 
-	// 根据 stacktrace.level 配置追加堆栈
-	if l.cfg != nil && l.cfg.Log.Stacktrace.Enabled && l.shouldAddStacktrace(entry.level) {
-		stackTrace := getStackTrace(l.cfg.Log.Stacktrace.Depth)
-		args = append(args, "stacktrace", stackTrace)
+	// error 及以上恒定附加堆栈（与 processEntryDirect 同口径）
+	if entry.level >= slog.LevelError {
+		args = append(args, "stacktrace", getStackTrace())
 	}
 
 	endSlogCall := timing.startTimer(&timing.slogCallNS)
@@ -1682,16 +1658,17 @@ func (l *SLogger) Sync() error {
 
 // --- getStackTrace ---
 
-func getStackTrace(depth int) string {
+// stacktraceDepth 堆栈抓取 buffer 深度（1024×N 字节，N≈可容纳帧数）。
+// error 及以上日志恒定附加堆栈，深度写死为常量——行为不开放配置。
+const stacktraceDepth = 10
+
+func getStackTrace() string {
 	defer func() {
 		if r := recover(); r != nil {
 			fmt.Fprintf(os.Stderr, "[treasure-slog] getStackTrace panic recovered: %v\n", r)
 		}
 	}()
-	if depth <= 0 {
-		depth = 10
-	}
-	stack := make([]byte, 1024*depth)
+	stack := make([]byte, 1024*stacktraceDepth)
 	n := runtime.Stack(stack, false)
 	return string(stack[:n])
 }
@@ -1763,7 +1740,7 @@ func SamplingStats() (sampled, dropped uint64) {
 }
 func Recover() {
 	if r := recover(); r != nil {
-		stackTrace := getStackTrace(10)
+		stackTrace := getStackTrace()
 		if globalLogger != nil {
 			globalLogger.Error(context.Background(), "panic recovered: %v, stacktrace: %s", r, stackTrace)
 		}

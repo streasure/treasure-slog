@@ -28,9 +28,6 @@ func TestLogger(t *testing.T) {
   format: json
   file:
     enabled: false
-  stacktrace:
-    enabled: true
-    level: error
   sampling:
     enabled: false
 `
@@ -79,8 +76,6 @@ func TestLoggerWithDefaultLevel(t *testing.T) {
   format: json
   file:
     enabled: false
-  stacktrace:
-    enabled: false
   sampling:
     enabled: false
 `
@@ -104,8 +99,6 @@ func TestGlobalLogger(t *testing.T) {
   level: debug
   format: json
   file:
-    enabled: false
-  stacktrace:
     enabled: false
   sampling:
     enabled: false
@@ -170,8 +163,6 @@ func TestHookFunction(t *testing.T) {
   format: json
   file:
     enabled: false
-  stacktrace:
-    enabled: false
   sampling:
     enabled: false
 `
@@ -215,8 +206,6 @@ func TestContextAutoInject(t *testing.T) {
   format: json
   file:
     enabled: false
-  stacktrace:
-    enabled: false
   sampling:
     enabled: false
 `
@@ -246,8 +235,6 @@ func TestSync(t *testing.T) {
   level: info
   format: json
   file:
-    enabled: false
-  stacktrace:
     enabled: false
   sampling:
     enabled: false

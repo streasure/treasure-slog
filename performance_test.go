@@ -38,13 +38,8 @@ log:
       max_size: 1000
       max_backups: 10
       max_age: 30
-  stacktrace:
-    enabled: false
   sampling:
     enabled: false
-  field_cache:
-    enabled: true
-    size: 100000
   performance:
     lock_free: true
     use_pool: true
@@ -354,9 +349,6 @@ log:
       max_size: 1000
       max_backups: 10
       max_age: 30
-  field_cache:
-    enabled: true
-    size: 100000
 `
 
 	// 写入临时配置文件

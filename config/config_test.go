@@ -106,18 +106,6 @@ func TestSetDefaults_RotateExplicit(t *testing.T) {
 	}
 }
 
-// stacktrace 启用时 depth 缺省为 10；未启用不补默认值
-func TestSetDefaults_StacktraceDepth(t *testing.T) {
-	on := loadYAML(t, "log:\n  stacktrace:\n    enabled: true\n")
-	if on.Log.Stacktrace.Depth != 10 {
-		t.Errorf("Depth = %d, want 10", on.Log.Stacktrace.Depth)
-	}
-	off := loadYAML(t, "log:\n  stacktrace:\n    enabled: false\n")
-	if off.Log.Stacktrace.Depth != 0 {
-		t.Errorf("未启用时 Depth = %d, want 0", off.Log.Stacktrace.Depth)
-	}
-}
-
 // sampling 启用时补 1000/100；未启用不补
 func TestSetDefaults_Sampling(t *testing.T) {
 	on := loadYAML(t, "log:\n  sampling:\n    enabled: true\n")

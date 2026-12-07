@@ -20,9 +20,7 @@ type LogConfig struct {
 	Console     ConsoleConfig     `yaml:"console"`     // 控制台输出配置
 	File        FileConfig        `yaml:"file"`        // 文件输出配置
 	Network     NetworkConfig     `yaml:"network"`     // 网络输出配置（TCP/UDP 远程日志收集）
-	Stacktrace  StackConfig       `yaml:"stacktrace"`  // 堆栈追踪配置
 	Sampling    SamplingConfig    `yaml:"sampling"`    // 日志采样配置（高并发下降低日志量）
-	FieldCache  FieldCacheConfig  `yaml:"field_cache"` // 字段缓存配置（已废弃，保留用于向后兼容）
 	Performance PerformanceConfig `yaml:"performance"` // 性能优化开关配置
 }
 
@@ -82,13 +80,6 @@ type NetworkConfig struct {
 	TLS     bool   `yaml:"tls"`     // 是否启用 TLS 加密连接（仅 tcp 生效）
 }
 
-// StackConfig 堆栈追踪配置，在指定级别及以上的日志中自动附加调用堆栈
-type StackConfig struct {
-	Enabled bool   `yaml:"enabled"` // 是否启用堆栈追踪
-	Level   string `yaml:"level"`   // 触发堆栈抓取的最低日志级别：debug / info / warn / error
-	Depth   int    `yaml:"depth"`   // 堆栈最大抓取深度（帧数），默认 10，过深会影响性能
-}
-
 // SamplingConfig 日志采样配置，在高并发场景下按 (级别, 消息) 维度限速重复日志，降低 IO 和 CPU 开销
 type SamplingConfig struct {
 	Enabled    bool `yaml:"enabled"`    // 是否启用采样
@@ -114,12 +105,6 @@ func (s *SamplingConfig) UnmarshalYAML(value *yaml.Node) error {
 	}
 	type plain SamplingConfig // 新类型避免递归调用本方法
 	return value.Decode((*plain)(s))
-}
-
-// FieldCacheConfig 字段缓存配置（已废弃，保留用于向后兼容旧配置文件，不再设置默认值）
-type FieldCacheConfig struct {
-	Enabled bool `yaml:"enabled"` // 是否启用字段缓存（已废弃，无效果）
-	Size    int  `yaml:"size"`    // 缓存容量（条数，已废弃，无效果）
 }
 
 // PerformanceConfig 性能优化配置，针对高吞吐场景的底层调优开关
@@ -187,9 +172,6 @@ func (cfg *Config) ApplyDefaults() {
 	if cfg.Log.File.Rotate.MaxAge == 0 {
 		cfg.Log.File.Rotate.MaxAge = 30
 	}
-	if cfg.Log.Stacktrace.Enabled && cfg.Log.Stacktrace.Depth == 0 {
-		cfg.Log.Stacktrace.Depth = 10
-	}
 	if cfg.Log.Sampling.Enabled {
 		// 缺省键才填默认值；显式写 0 保持 0（thereafter: 0 = 超出后全丢，initial: 0 = 不预放行）
 		if cfg.Log.Sampling.Initial == 0 && !cfg.Log.Sampling.InitialSet {
@@ -202,7 +184,6 @@ func (cfg *Config) ApplyDefaults() {
 			cfg.Log.Sampling.Tick = 1
 		}
 	}
-	// FieldCache 已废弃，不再设置默认值
 	if cfg.Log.Network.Timeout == 0 {
 		cfg.Log.Network.Timeout = 5
 	}

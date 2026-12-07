@@ -26,4 +26,7 @@ treasure-slog 日志库的版本记录。首个基线 tag 前的早期历史见 
 
 ### Removed
 
+- 删除 `stacktrace` 配置开关（`enabled`/`level`/`depth`）与 `field_cache`
+  死配置：error 及以上日志恒定附加调用堆栈（深度写死常量），行为不再可配——
+  开关式设计要求使用方记住打开它，配错即静默丢堆栈
 - 删除压缩功能（`c78628f`/`00560b1`）

@@ -22,7 +22,7 @@
 | 动态级别 | `SetLevel` 运行时调整，`With` 派生的 logger 全链路共享级别状态 |
 | Context 注入 | `WithContext` 自动提取 `request_id` / `user_id` / `span_id` / `trace_id` |
 | Hook 机制 | 插件参与日志写入生命周期（写前/写后），仅对通过采样的日志触发，支持链式追加 |
-| 堆栈追踪 | 可在指定级别（默认 error）附加堆栈与深度，需 `stacktrace.enabled: true`（默认关闭） |
+| 堆栈追踪 | error 及以上日志恒定附加调用堆栈（行为固定，无 `stacktrace` 配置项） |
 | 诊断统计 | 内置耗时统计 API，可量化各阶段（级别检查/入队/序列化/写入）开销 |
 
 ## 环境要求
@@ -556,11 +556,7 @@ log:
     retry: 3                  # 重试次数，默认 3
     tls: false                # TCP TLS
 
-  # 堆栈追踪
-  stacktrace:
-    enabled: false           # 默认 false
-    level: error              # error | warn | info | debug
-    depth: 10                 # 堆栈深度，默认 10
+  # 堆栈追踪：error 及以上日志恒定附加调用堆栈（行为固定，无配置项）
 
   # 日志采样：按 (级别, 消息) + 时间窗口限速（对齐 zap 语义），
   # 不同消息计数近似独立（4096 桶，哈希冲突会合并；info 洪水一般不影响 error 额度），每窗口重置后重新放行 initial 条

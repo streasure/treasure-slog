@@ -21,11 +21,6 @@ log:
       max_age: 30                # 文件最长保留 30 天（超出删除）
       interval: 0                # 时间轮转间隔（秒），0=禁用；86400=每天切割
 
-  stacktrace:                    # 堆栈追踪
-    enabled: true                # 启用堆栈抓取
-    level: error                 # 仅 error 级别日志附加堆栈（方便定位线上报错）
-    depth: 10                    # 堆栈深度：向上取 10 层调用栈
-
   sampling:                      # 日志采样（高吞吐场景降噪，对齐 zap：按 (级别,消息) + 窗口限速）
     enabled: true                # 启用采样
     tick: 1                      # 采样窗口（秒）：每窗口重置，重新放行 initial 条

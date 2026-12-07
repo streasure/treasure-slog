@@ -25,9 +25,6 @@ func TestAllFeatures(t *testing.T) {
       max_size: 10
       max_backups: 5
       max_age: 7
-  stacktrace:
-    enabled: true
-    level: error
   sampling:
     enabled: true
     initial: 100
