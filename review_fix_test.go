@@ -140,16 +140,6 @@ func TestWorkerStop_DoubleStopSafe(t *testing.T) {
 	_ = s.Sync()
 }
 
-// TestFieldCache_Removed 验证 fieldCache 已移除但配置仍兼容
-func TestFieldCache_Removed(t *testing.T) {
-	// fieldCache 字段已从 SLogger 移除，配置仍可解析但不再有运行时开销
-	// 这里仅验证 SLogger 不再有 fieldCache 字段，编译时已保证
-	s, cleanup := lockContentionTest(t, slog.LevelDebug, 2, 10000, 256)
-	defer cleanup()
-	s.Info(context.Background(), "field-cache-removed k=%s", "v")
-	_ = s.Sync()
-}
-
 // TestAddHook_NilIgnored 验证 nil hook 被忽略
 func TestAddHook_NilIgnored(t *testing.T) {
 	s, cleanup := lockContentionTest(t, slog.LevelDebug, 2, 10000, 256)
